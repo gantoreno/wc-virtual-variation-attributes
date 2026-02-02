@@ -24,6 +24,11 @@
         showingExactPrice: false,
 
         /**
+         * Original SKU before virtual attribute modification.
+         */
+        originalSku: null,
+
+        /**
          * Initialize.
          */
         init: function() {
@@ -204,6 +209,7 @@
             this.currentVariationId = null;
             this.isPopulated = false;
             this.showingExactPrice = false;
+            this.originalSku = null;
             this.$container.hide();
             this.resetDropdowns();
         },
@@ -273,11 +279,13 @@
                 // Show exact calculated price when all attributes are selected.
                 this.showingExactPrice = true;
                 this.updatePrice();
+                this.updateSku();
             } else {
                 this.disableAddToCart();
                 // Show price range when not all attributes are selected.
                 this.showingExactPrice = false;
                 this.showVariationPriceRange();
+                this.resetSku();
             }
         },
 
@@ -592,6 +600,146 @@
                 .replace('%2$s', priceStr);
 
             return formatted;
+        },
+
+        /**
+         * Update the displayed SKU based on template.
+         */
+        updateSku: function() {
+            if (!this.currentVariationId) {
+                return;
+            }
+
+            var variationData = wc_vva_params.variation_data[this.currentVariationId];
+
+            if (!variationData) {
+                return;
+            }
+
+            var computedSku = this.generateSku(variationData);
+
+            if (computedSku) {
+                this.displaySku(computedSku);
+            }
+        },
+
+        /**
+         * Generate computed SKU from template.
+         *
+         * @param {Object} variationData Variation data object.
+         * @return {string} Generated SKU.
+         */
+        generateSku: function(variationData) {
+            var template = variationData.sku_template;
+            var baseSku = variationData.base_sku || '';
+
+            // If no template, return base SKU.
+            if (!template) {
+                return baseSku;
+            }
+
+            var sku = template;
+
+            // Replace {sku} placeholder with base SKU.
+            sku = sku.replace(/\{sku\}/gi, baseSku);
+
+            // Replace attribute placeholders with selected values.
+            var self = this;
+            this.$container.find('.wc-vva-select').each(function() {
+                var $select = $(this);
+                var attrName = $select.data('attribute-name');
+                var value = $select.val() || '';
+
+                // Replace {attribute_name} placeholder.
+                var regex = new RegExp('\\{' + attrName + '\\}', 'gi');
+                sku = sku.replace(regex, value);
+            });
+
+            return sku;
+        },
+
+        /**
+         * Get the SKU element (supports both classic and block themes).
+         *
+         * @return {jQuery} SKU element.
+         */
+        getSkuElement: function() {
+            // Try block-based SKU first, then classic selectors.
+            var $sku = $('[data-block-name="woocommerce/product-sku"] .wp-block-woocommerce-product-sku__value');
+
+            if (!$sku.length) {
+                $sku = $('[data-block-name="woocommerce/product-sku"]');
+            }
+
+            if (!$sku.length) {
+                $sku = $('.wp-block-woocommerce-product-sku .wc-block-components-product-sku');
+            }
+
+            if (!$sku.length) {
+                $sku = $('.product_meta .sku, .sku_wrapper .sku');
+            }
+
+            return $sku;
+        },
+
+        /**
+         * Display the computed SKU.
+         *
+         * @param {string} sku The SKU to display.
+         */
+        displaySku: function(sku) {
+            var $skuElement = this.getSkuElement();
+
+            if ($skuElement.length) {
+                // Store original SKU for reset if not already stored.
+                if (!this.originalSku) {
+                    this.originalSku = $skuElement.first().text();
+                }
+
+                // For block elements, we need to find the text node or value span.
+                var $valueSpan = $skuElement.find('.wp-block-woocommerce-product-sku__value');
+                if ($valueSpan.length) {
+                    $valueSpan.text(sku);
+                } else {
+                    // Update text content, preserving any prefix like "SKU: ".
+                    var currentText = $skuElement.text();
+                    var prefixMatch = currentText.match(/^(SKU:\s*)/i);
+                    if (prefixMatch) {
+                        $skuElement.text(prefixMatch[1] + sku);
+                    } else {
+                        $skuElement.text(sku);
+                    }
+                }
+            }
+        },
+
+        /**
+         * Reset SKU to variation's base SKU.
+         */
+        resetSku: function() {
+            if (!this.currentVariationId) {
+                return;
+            }
+
+            var variationData = wc_vva_params.variation_data[this.currentVariationId];
+
+            if (variationData && variationData.base_sku) {
+                var $skuElement = this.getSkuElement();
+                if ($skuElement.length) {
+                    var $valueSpan = $skuElement.find('.wp-block-woocommerce-product-sku__value');
+                    if ($valueSpan.length) {
+                        $valueSpan.text(variationData.base_sku);
+                    } else {
+                        var currentText = $skuElement.text();
+                        var prefixMatch = currentText.match(/^(SKU:\s*)/i);
+                        if (prefixMatch) {
+                            $skuElement.text(prefixMatch[1] + variationData.base_sku);
+                        } else {
+                            $skuElement.text(variationData.base_sku);
+                        }
+                    }
+                }
+            }
         }
     };
 
