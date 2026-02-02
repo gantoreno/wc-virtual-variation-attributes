@@ -81,6 +81,12 @@
     color: #e2401c;
 }
 
+/* Price range separator */
+.wc-vva-price-separator {
+    margin: 0 4px;
+    color: #666;
+}
+
 /* Responsive */
 @media screen and (max-width: 768px) {
     .wc-vva-variations-table th.label,

@@ -40,7 +40,7 @@ class WC_VVA_Frontend {
             return;
         }
 
-        $virtual_attributes = get_post_meta( $product->get_id(), '_virtual_attributes_config', true );
+        $virtual_attributes = wc_vva()->config->get_attributes_config( $product->get_id() );
 
         if ( empty( $virtual_attributes ) ) {
             return;
@@ -64,11 +64,18 @@ class WC_VVA_Frontend {
         // Prepare variation data for JS.
         $variation_data = $this->get_variation_data( $product );
 
+        // Build attribute types map.
+        $attribute_types = array();
+        foreach ( $virtual_attributes as $attr ) {
+            $attribute_types[ $attr['name'] ] = isset( $attr['type'] ) ? $attr['type'] : 'number';
+        }
+
         wp_localize_script(
             'wc-vva-frontend',
             'wc_vva_params',
             array(
                 'virtual_attributes' => $virtual_attributes,
+                'attribute_types'    => $attribute_types,
                 'variation_data'     => $variation_data,
                 'currency_symbol'    => get_woocommerce_currency_symbol(),
                 'price_format'       => get_woocommerce_price_format(),
@@ -97,8 +104,8 @@ class WC_VVA_Frontend {
         foreach ( $variations as $variation ) {
             $variation_id = $variation['variation_id'];
 
-            // Use config resolver for inheritance.
-            $parsed_values = $config->get_values( $variation_id );
+            // Use config resolver for inheritance with parsed value:label for enums.
+            $parsed_values = $config->get_parsed_values_for_frontend( $variation_id );
             $formula       = $config->get_formula( $variation_id );
             $sku_template  = $config->get_sku_template( $variation_id );
             $base_price    = $variation['display_price'];
@@ -126,9 +133,9 @@ class WC_VVA_Frontend {
             return;
         }
 
-        $virtual_attributes = get_post_meta( $product->get_id(), '_virtual_attributes_config', true );
+        $virtual_attributes = wc_vva()->config->get_attributes_config( $product->get_id() );
 
-        if ( empty( $virtual_attributes ) || ! is_array( $virtual_attributes ) ) {
+        if ( empty( $virtual_attributes ) ) {
             return;
         }
 

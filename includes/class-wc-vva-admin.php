@@ -124,6 +124,11 @@ class WC_VVA_Admin
                                     <span
                                         class="wc-vva-th-hint"><?php esc_html_e('Displayed to customers', 'wc-virtual-variation-attributes'); ?></span>
                                 </th>
+                                <th>
+                                    <?php esc_html_e('Type', 'wc-virtual-variation-attributes'); ?>
+                                    <span
+                                        class="wc-vva-th-hint"><?php esc_html_e('Number for calculations, Enum for text options', 'wc-virtual-variation-attributes'); ?></span>
+                                </th>
                                 <th style="width: 50px;"></th>
                             </tr>
                         </thead>
@@ -149,7 +154,7 @@ class WC_VVA_Admin
                 </div>
 
                 <script type="text/template" id="wc-vva-attribute-row-template">
-                                    <?php $this->render_attribute_row('{{INDEX}}', array('name' => '', 'label' => '')); ?>
+                                    <?php $this->render_attribute_row('{{INDEX}}', array('name' => '', 'label' => '', 'type' => 'number')); ?>
                                 </script>
             </div>
 
@@ -274,6 +279,7 @@ class WC_VVA_Admin
     {
         $name = isset($attr['name']) ? $attr['name'] : '';
         $label = isset($attr['label']) ? $attr['label'] : '';
+        $type = isset($attr['type']) ? $attr['type'] : 'number';
         ?>
         <tr class="wc-vva-attribute-row" data-index="<?php echo esc_attr($index); ?>">
             <td>
@@ -316,6 +322,17 @@ class WC_VVA_Admin
                 </div>
             </td>
             <td>
+                <select name="_virtual_attributes[<?php echo esc_attr($index); ?>][type]"
+                    class="wc-vva-attr-type">
+                    <option value="number" <?php selected($type, 'number'); ?>>
+                        <?php esc_html_e('Number', 'wc-virtual-variation-attributes'); ?>
+                    </option>
+                    <option value="enum" <?php selected($type, 'enum'); ?>>
+                        <?php esc_html_e('Enum', 'wc-virtual-variation-attributes'); ?>
+                    </option>
+                </select>
+            </td>
+            <td>
                 <button type="button" class="button wc-vva-remove-attribute"
                     title="<?php esc_attr_e('Remove', 'wc-virtual-variation-attributes'); ?>">&times;</button>
             </td>
@@ -347,11 +364,13 @@ class WC_VVA_Admin
         foreach ($raw_attributes as $attr) {
             $name = isset($attr['name']) ? sanitize_key($attr['name']) : '';
             $label = isset($attr['label']) ? sanitize_text_field($attr['label']) : '';
+            $type = isset($attr['type']) && in_array($attr['type'], array('number', 'enum'), true) ? $attr['type'] : 'number';
 
             if (!empty($name)) {
                 $attributes[] = array(
                     'name' => $name,
                     'label' => $label ? $label : $name,
+                    'type' => $type,
                 );
             }
         }

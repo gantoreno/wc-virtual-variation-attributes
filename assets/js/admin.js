@@ -46,6 +46,12 @@
 
             // Update default values preview as user types.
             $(document).on('input', '.wc-vva-default-value-input', this.updateValuesPreview.bind(this));
+
+            // Validate formula when it changes.
+            $(document).on('input', '#vva_default_formula, input[name^="vva_price_formula"]', this.validateFormula.bind(this));
+
+            // Revalidate when attribute type changes.
+            $(document).on('change', '.wc-vva-attr-type', this.onAttributeTypeChange.bind(this));
         },
 
         /**
@@ -162,16 +168,47 @@
             var $row = $input.closest('.wc-vva-default-value-row');
             var valuesStr = $input.val().trim();
             var $preview = $row.find('.wc-vva-values-preview');
+            var $warning = $row.find('.wc-vva-values-warning');
+
+            // Get attribute type from the attribute rows.
+            var attrName = $row.data('attribute');
+            var attrType = this.getAttributeType(attrName);
 
             // Parse comma-separated values.
             var values = valuesStr.split(',')
                 .map(function(v) { return v.trim(); })
                 .filter(function(v) { return v.length > 0; });
 
+            // For enum type, parse value:label pairs.
+            var parsedValues = values.map(function(val) {
+                if (attrType === 'enum' && val.indexOf(':') !== -1) {
+                    var parts = val.split(':');
+                    return {
+                        value: parts[0].trim(),
+                        label: parts.slice(1).join(':').trim()
+                    };
+                }
+                return { value: val, label: val };
+            });
+
             if (values.length > 0) {
                 var previewHtml = 'Dropdown options: ';
-                values.forEach(function(val) {
-                    previewHtml += '<code>' + WC_VVA_Admin.escapeHtml(val) + '</code> ';
+                var invalidValues = [];
+
+                parsedValues.forEach(function(item) {
+                    var displayText = attrType === 'enum' && item.value !== item.label
+                        ? item.value + ' → ' + item.label
+                        : item.value;
+
+                    // Check if number type has non-numeric values.
+                    var isInvalid = attrType === 'number' && !WC_VVA_Admin.isNumeric(item.value);
+
+                    if (isInvalid) {
+                        invalidValues.push(item.value);
+                        previewHtml += '<code class="wc-vva-invalid-value">' + WC_VVA_Admin.escapeHtml(displayText) + '</code> ';
+                    } else {
+                        previewHtml += '<code>' + WC_VVA_Admin.escapeHtml(displayText) + '</code> ';
+                    }
                 });
                 previewHtml += '<span class="wc-vva-values-count">(' + values.length + ')</span>';
 
@@ -180,9 +217,53 @@
                 } else {
                     $input.after('<span class="wc-vva-values-preview">' + previewHtml + '</span>');
                 }
+
+                // Show/update warning for invalid number values.
+                if (invalidValues.length > 0 && attrType === 'number') {
+                    var warningText = 'Warning: "' + invalidValues.join('", "') + '" ' +
+                        (invalidValues.length === 1 ? 'is not a valid number and will be' : 'are not valid numbers and will be') +
+                        ' treated as 0 in formulas.';
+                    if ($warning.length) {
+                        $warning.text(warningText);
+                    } else {
+                        $row.append('<span class="wc-vva-values-warning">' + warningText + '</span>');
+                    }
+                } else {
+                    $warning.remove();
+                }
             } else {
                 $preview.remove();
+                $warning.remove();
             }
+        },
+
+        /**
+         * Get the type of an attribute by name.
+         *
+         * @param {string} attrName Attribute name.
+         * @return {string} Attribute type ('number' or 'enum').
+         */
+        getAttributeType: function(attrName) {
+            var type = 'number';
+            $('#wc-vva-attributes-rows .wc-vva-attribute-row').each(function() {
+                var $row = $(this);
+                var name = $row.find('.wc-vva-attr-name').val().trim();
+                if (name === attrName) {
+                    type = $row.find('.wc-vva-attr-type').val() || 'number';
+                    return false; // Break loop.
+                }
+            });
+            return type;
+        },
+
+        /**
+         * Check if a value is numeric.
+         *
+         * @param {string} value Value to check.
+         * @return {boolean} True if numeric.
+         */
+        isNumeric: function(value) {
+            return !isNaN(parseFloat(value)) && isFinite(value);
         },
 
         /**
@@ -222,11 +303,13 @@
                 var $row = $(this);
                 var name = $row.find('.wc-vva-attr-name').val().trim();
                 var label = $row.find('.wc-vva-attr-label').val().trim() || name;
+                var type = $row.find('.wc-vva-attr-type').val() || 'number';
 
                 if (name) {
                     attributes.push({
                         name: name,
-                        label: label
+                        label: label,
+                        type: type
                     });
                 }
             });
@@ -306,6 +389,91 @@
             if ($skuDesc.length) {
                 $skuDesc.html('Available placeholders: <code>' + placeholders.join(', ') + '</code>');
             }
+        },
+
+        /**
+         * Handle attribute type change.
+         *
+         * @param {Event} e Change event.
+         */
+        onAttributeTypeChange: function(e) {
+            // Re-sync default value fields to update placeholders/hints.
+            this.syncDefaultValuesFields();
+            // Revalidate formula if exists.
+            this.validateFormula();
+        },
+
+        /**
+         * Validate a formula for enum attribute usage.
+         *
+         * @param {Event} e Input event (optional).
+         */
+        validateFormula: function(e) {
+            var self = this;
+            var $formulaInput = e ? $(e.currentTarget) : $('#vva_default_formula');
+            var formula = $formulaInput.val();
+
+            if (!formula) {
+                this.removeFormulaWarning($formulaInput);
+                return;
+            }
+
+            // Get all attributes with their types.
+            var enumAttrs = [];
+            $('#wc-vva-attributes-rows .wc-vva-attribute-row').each(function() {
+                var $row = $(this);
+                var name = $row.find('.wc-vva-attr-name').val().trim();
+                var type = $row.find('.wc-vva-attr-type').val() || 'number';
+
+                if (name && type === 'enum') {
+                    enumAttrs.push(name);
+                }
+            });
+
+            // Check if any enum attributes are used in formula.
+            var usedEnumAttrs = [];
+            enumAttrs.forEach(function(attrName) {
+                var regex = new RegExp('\\b' + attrName + '\\b');
+                if (regex.test(formula)) {
+                    usedEnumAttrs.push(attrName);
+                }
+            });
+
+            if (usedEnumAttrs.length > 0) {
+                var warningMsg = 'Warning: "' + usedEnumAttrs.join('", "') + '" ' +
+                    (usedEnumAttrs.length === 1 ? 'is an enum and will be' : 'are enums and will be') +
+                    ' treated as 0 in formulas.';
+                this.showFormulaWarning($formulaInput, warningMsg);
+            } else {
+                this.removeFormulaWarning($formulaInput);
+            }
+        },
+
+        /**
+         * Show a warning message near the formula input.
+         *
+         * @param {jQuery} $input Formula input element.
+         * @param {string} message Warning message.
+         */
+        showFormulaWarning: function($input, message) {
+            var $wrapper = $input.parent();
+            var $warning = $wrapper.find('.wc-vva-formula-warning');
+
+            if ($warning.length === 0) {
+                $warning = $('<span class="wc-vva-formula-warning"></span>');
+                $input.after($warning);
+            }
+
+            $warning.text(message);
+        },
+
+        /**
+         * Remove the formula warning.
+         *
+         * @param {jQuery} $input Formula input element.
+         */
+        removeFormulaWarning: function($input) {
+            $input.parent().find('.wc-vva-formula-warning').remove();
         },
 
         /**

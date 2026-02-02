@@ -66,6 +66,12 @@
     padding: 6px 8px;
 }
 
+.wc-vva-attributes-table .wc-vva-attr-type {
+    width: 100%;
+    padding: 6px 8px;
+    min-width: 100px;
+}
+
 .wc-vva-input-wrapper {
     display: flex;
     flex-direction: column;
@@ -375,4 +381,27 @@
 .wc-vva-override-field::placeholder {
     color: #999;
     font-style: italic;
+}
+
+/* Warning styles for validation */
+.wc-vva-values-warning,
+.wc-vva-formula-warning {
+    display: block;
+    margin-top: 6px;
+    padding: 6px 10px;
+    background: #fff3cd;
+    border-left: 3px solid #f0c674;
+    color: #856404;
+    font-size: 12px;
+    border-radius: 2px;
+}
+
+.wc-vva-values-preview code.wc-vva-invalid-value {
+    background: #f8d7da;
+    color: #721c24;
+}
+
+/* Type column styling */
+.wc-vva-attributes-table th:nth-child(3) {
+    width: 120px;
 }

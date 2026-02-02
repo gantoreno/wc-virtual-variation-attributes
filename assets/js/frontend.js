@@ -19,6 +19,11 @@
         isPopulated: false,
 
         /**
+         * Flag to track if exact price is being shown (prevents range from overwriting).
+         */
+        showingExactPrice: false,
+
+        /**
          * Initialize.
          */
         init: function() {
@@ -165,6 +170,7 @@
             }
 
             this.currentVariationId = newVariationId;
+            this.showingExactPrice = false; // Reset when variation changes
 
             var variationData = wc_vva_params.variation_data[this.currentVariationId];
 
@@ -186,7 +192,8 @@
             // Show the container.
             this.$container.show();
 
-            // Check if all are selected.
+            // Let onVirtualAttributeChange handle price display.
+            // It will show exact price if all selected, or range if not.
             this.onVirtualAttributeChange();
         },
 
@@ -196,6 +203,7 @@
         onVariationReset: function() {
             this.currentVariationId = null;
             this.isPopulated = false;
+            this.showingExactPrice = false;
             this.$container.hide();
             this.resetDropdowns();
         },
@@ -212,14 +220,27 @@
                 var $select = $(this);
                 var attrName = $select.data('attribute-name');
                 var attrValues = values[attrName] || [];
+                var attrType = wc_vva_params.attribute_types[attrName] || 'number';
 
                 // Clear existing options except the first (placeholder).
                 $select.find('option:not(:first)').remove();
 
                 // Add new options.
-                $.each(attrValues, function(index, value) {
+                $.each(attrValues, function(index, item) {
+                    var optValue, optLabel;
+
+                    if (attrType === 'enum' && typeof item === 'object' && item.value !== undefined) {
+                        // Enum type with value:label pairs.
+                        optValue = item.value;
+                        optLabel = item.label;
+                    } else {
+                        // Number type or simple string.
+                        optValue = typeof item === 'object' ? item.value : item;
+                        optLabel = typeof item === 'object' ? item.label : item;
+                    }
+
                     $select.append(
-                        $('<option></option>').val(value).text(value)
+                        $('<option></option>').val(optValue).text(optLabel)
                     );
                 });
 
@@ -249,9 +270,14 @@
 
             if (allSelected) {
                 this.enableAddToCart();
+                // Show exact calculated price when all attributes are selected.
+                this.showingExactPrice = true;
                 this.updatePrice();
             } else {
                 this.disableAddToCart();
+                // Show price range when not all attributes are selected.
+                this.showingExactPrice = false;
+                this.showVariationPriceRange();
             }
         },
 
@@ -295,6 +321,7 @@
 
         /**
          * Update the displayed price based on formula.
+         * Shows the exact calculated price when all attributes are selected.
          */
         updatePrice: function() {
             if (!this.currentVariationId) {
@@ -303,7 +330,13 @@
 
             var variationData = wc_vva_params.variation_data[this.currentVariationId];
 
-            if (!variationData || !variationData.formula) {
+            if (!variationData) {
+                return;
+            }
+
+            // If no formula or formula is just "base", show base price.
+            if (!variationData.formula || variationData.formula === 'base') {
+                this.displayPrice(variationData.base_price);
                 return;
             }
 
@@ -327,7 +360,126 @@
 
             if (calculatedPrice !== false && calculatedPrice >= 0) {
                 this.displayPrice(calculatedPrice);
+            } else {
+                // Fallback to base price if formula fails.
+                this.displayPrice(variationData.base_price);
             }
+        },
+
+        /**
+         * Show the price range for the current variation.
+         * Calculates min/max based on numeric attribute bounds.
+         */
+        showVariationPriceRange: function() {
+            // Don't show range if we're supposed to be showing exact price.
+            if (this.showingExactPrice) {
+                return;
+            }
+
+            if (!this.currentVariationId) {
+                return;
+            }
+
+            var variationData = wc_vva_params.variation_data[this.currentVariationId];
+
+            if (!variationData || !variationData.formula) {
+                return;
+            }
+
+            // Calculate bounds for numeric attributes.
+            var bounds = this.getNumericAttributeBounds(variationData.values);
+
+            if ($.isEmptyObject(bounds)) {
+                // No numeric attributes, just show base price.
+                this.displayPrice(variationData.base_price);
+                return;
+            }
+
+            // Calculate min and max prices.
+            var minVariables = { base: variationData.base_price };
+            var maxVariables = { base: variationData.base_price };
+
+            for (var attrName in bounds) {
+                minVariables[attrName] = bounds[attrName].min;
+                maxVariables[attrName] = bounds[attrName].max;
+            }
+
+            var minPrice = this.evaluateFormula(variationData.formula, minVariables);
+            var maxPrice = this.evaluateFormula(variationData.formula, maxVariables);
+
+            if (minPrice === false) minPrice = variationData.base_price;
+            if (maxPrice === false) maxPrice = variationData.base_price;
+
+            // Ensure min <= max.
+            var actualMin = Math.min(minPrice, maxPrice);
+            var actualMax = Math.max(minPrice, maxPrice);
+
+            if (actualMin === actualMax) {
+                this.displayPrice(actualMin);
+            } else {
+                this.displayPriceRange(actualMin, actualMax);
+            }
+        },
+
+        /**
+         * Get numeric attribute bounds from variation values.
+         *
+         * @param {Object} values Attribute values object.
+         * @return {Object} Bounds keyed by attribute name with min/max.
+         */
+        getNumericAttributeBounds: function(values) {
+            var bounds = {};
+            var attrTypes = wc_vva_params.attribute_types || {};
+
+            for (var attrName in values) {
+                var attrType = attrTypes[attrName] || 'number';
+
+                // Only process numeric attributes.
+                if (attrType !== 'number') {
+                    continue;
+                }
+
+                var attrValues = values[attrName];
+                var numericValues = [];
+
+                for (var i = 0; i < attrValues.length; i++) {
+                    var val = attrValues[i];
+                    var numVal = parseFloat(val);
+                    if (!isNaN(numVal)) {
+                        numericValues.push(numVal);
+                    }
+                }
+
+                if (numericValues.length > 0) {
+                    bounds[attrName] = {
+                        min: Math.min.apply(null, numericValues),
+                        max: Math.max.apply(null, numericValues)
+                    };
+                }
+            }
+
+            return bounds;
+        },
+
+        /**
+         * Display a price range.
+         *
+         * @param {number} min Minimum price.
+         * @param {number} max Maximum price.
+         */
+        displayPriceRange: function(min, max) {
+            var formattedMin = this.formatPrice(min);
+            var formattedMax = this.formatPrice(max);
+
+            var priceHtml = '<span class="woocommerce-Price-amount amount">' +
+                            '<bdi>' + formattedMin + '</bdi>' +
+                            '</span>' +
+                            '<span class="wc-vva-price-separator"> – </span>' +
+                            '<span class="woocommerce-Price-amount amount">' +
+                            '<bdi>' + formattedMax + '</bdi>' +
+                            '</span>';
+
+            this.updatePriceElement(priceHtml, true);
         },
 
         /**
@@ -379,29 +531,38 @@
                             '<bdi>' + formattedPrice + '</bdi>' +
                             '</span>';
 
-            // Try multiple selectors for the price display
-            var $priceElement = this.$form.find('.woocommerce-variation-price .price');
+            this.updatePriceElement(priceHtml, false);
+        },
 
-            if (!$priceElement.length) {
-                $priceElement = this.$form.find('.woocommerce-variation-price');
-            }
+        /**
+         * Update the price display element with HTML.
+         *
+         * @param {string} priceHtml The price HTML to display.
+         * @param {boolean} isRange Whether this is a range display (true) or exact price (false).
+         */
+        updatePriceElement: function(priceHtml, isRange) {
+            // Target the specific wrapper we added in PHP.
+            var $vvaPrice = $('.wc-vva-computed-price');
 
-            if (!$priceElement.length) {
-                $priceElement = this.$form.find('.single_variation_wrap .price');
-            }
-
-            if (!$priceElement.length) {
-                $priceElement = this.$form.find('.price').first();
-            }
-
-            if ($priceElement.length) {
-                $priceElement.html(priceHtml);
+            if ($vvaPrice.length) {
+                // Update only our specific wrapper elements.
+                $vvaPrice.each(function() {
+                    $(this).html(priceHtml);
+                });
             } else {
-                // Try outside the form - in the product summary
-                $priceElement = $('.summary .price, .product .price, .woocommerce-variation-price').first();
-                if ($priceElement.length) {
-                    $priceElement.html(priceHtml);
-                }
+                // Fallback: if wrapper not found, try to find and wrap price elements.
+                var $priceElements = $('.summary .price, .product .price').not('.cart_totals .price, .widget_shopping_cart .price');
+
+                $priceElements.each(function() {
+                    var $el = $(this);
+                    // Skip if already has our wrapper.
+                    if ($el.find('.wc-vva-computed-price').length) {
+                        $el.find('.wc-vva-computed-price').html(priceHtml);
+                    } else {
+                        // Wrap content and update.
+                        $el.html('<span class="wc-vva-computed-price">' + priceHtml + '</span>');
+                    }
+                });
             }
         },
 
