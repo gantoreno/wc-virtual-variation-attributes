@@ -1,0 +1,123 @@
+/**
+ * Admin styles for Virtual Variation Attributes.
+ *
+ * @package WC_Virtual_Variation_Attributes
+ */
+
+/* Product data tab panel */
+#virtual_attributes_product_data {
+    padding: 10px;
+}
+
+#virtual_attributes_product_data .options_group {
+    padding: 0;
+}
+
+#virtual_attributes_product_data .form-field > label {
+    display: block;
+    margin-bottom: 5px;
+    font-weight: 600;
+}
+
+#virtual_attributes_product_data .form-field .description {
+    display: block;
+    margin-bottom: 15px;
+    color: #666;
+    font-style: italic;
+}
+
+/* Attributes table */
+.wc-vva-attributes-table {
+    margin-top: 10px;
+    border-collapse: collapse;
+}
+
+.wc-vva-attributes-table th,
+.wc-vva-attributes-table td {
+    padding: 8px 10px;
+    text-align: left;
+    vertical-align: middle;
+}
+
+.wc-vva-attributes-table thead th {
+    background: #f9f9f9;
+    border-bottom: 1px solid #ddd;
+    font-weight: 600;
+}
+
+.wc-vva-attributes-table tbody tr {
+    border-bottom: 1px solid #eee;
+}
+
+.wc-vva-attributes-table tbody tr:hover {
+    background: #fafafa;
+}
+
+.wc-vva-attributes-table input[type="text"] {
+    width: 100%;
+    padding: 6px 8px;
+}
+
+.wc-vva-attributes-table tfoot td {
+    padding-top: 15px;
+    border-top: 1px solid #ddd;
+}
+
+.wc-vva-remove-attribute {
+    background: #dc3232;
+    border-color: #dc3232;
+    color: #fff;
+    font-weight: bold;
+    padding: 3px 10px;
+    min-height: 28px;
+}
+
+.wc-vva-remove-attribute:hover {
+    background: #c92c2c;
+    border-color: #c92c2c;
+    color: #fff;
+}
+
+/* Variation fields */
+.wc-vva-variation-fields {
+    margin-top: 15px;
+    padding-top: 15px;
+    border-top: 1px dashed #ddd;
+}
+
+.wc-vva-section-header {
+    margin-bottom: 10px !important;
+}
+
+.wc-vva-section-header strong {
+    font-size: 13px;
+    color: #23282d;
+}
+
+.wc-vva-variation-fields .form-row {
+    margin-bottom: 12px;
+}
+
+.wc-vva-variation-fields .form-row label {
+    display: block;
+    margin-bottom: 5px;
+    font-weight: 600;
+}
+
+.wc-vva-variation-fields .form-row input[type="text"] {
+    width: 100%;
+    max-width: 400px;
+}
+
+.wc-vva-variation-fields .form-row .description {
+    display: block;
+    margin-top: 5px;
+    color: #666;
+    font-size: 12px;
+}
+
+.wc-vva-variation-fields .form-row .description code {
+    background: #f0f0f0;
+    padding: 2px 5px;
+    font-size: 11px;
+}

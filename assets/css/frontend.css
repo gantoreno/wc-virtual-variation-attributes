@@ -1,0 +1,96 @@
+/**
+ * Frontend styles for Virtual Variation Attributes.
+ *
+ * @package WC_Virtual_Variation_Attributes
+ */
+
+/* Virtual attributes container */
+.wc-vva-virtual-attributes {
+    margin: 15px 0;
+    padding: 15px 0;
+    border-top: 1px solid #eee;
+    border-bottom: 1px solid #eee;
+}
+
+/* Variations table */
+.wc-vva-variations-table {
+    width: 100%;
+    margin: 0;
+}
+
+.wc-vva-variations-table tbody tr {
+    margin-bottom: 10px;
+}
+
+.wc-vva-variations-table th.label {
+    padding: 5px 10px 5px 0;
+    font-weight: 600;
+    vertical-align: middle;
+    width: auto;
+    min-width: 100px;
+}
+
+.wc-vva-variations-table td.value {
+    padding: 5px 0;
+}
+
+.wc-vva-variations-table label {
+    font-weight: 600;
+    margin: 0;
+}
+
+/* Select styling */
+.wc-vva-select {
+    width: 100%;
+    max-width: 300px;
+    padding: 8px 12px;
+    border: 1px solid #ddd;
+    border-radius: 4px;
+    background-color: #fff;
+    font-size: 14px;
+    cursor: pointer;
+    appearance: none;
+    -webkit-appearance: none;
+    -moz-appearance: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath fill='%23666' d='M6 8L1 3h10z'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 10px center;
+    padding-right: 30px;
+}
+
+.wc-vva-select:focus {
+    outline: none;
+    border-color: #0073aa;
+    box-shadow: 0 0 0 1px #0073aa;
+}
+
+.wc-vva-select:hover {
+    border-color: #999;
+}
+
+/* Disabled state styling */
+.wc-vva-select:disabled {
+    background-color: #f5f5f5;
+    cursor: not-allowed;
+    opacity: 0.7;
+}
+
+/* Required indicator */
+.wc-vva-attribute-row label::after {
+    content: ' *';
+    color: #e2401c;
+}
+
+/* Responsive */
+@media screen and (max-width: 768px) {
+    .wc-vva-variations-table th.label,
+    .wc-vva-variations-table td.value {
+        display: block;
+        width: 100%;
+        padding: 5px 0;
+    }
+
+    .wc-vva-select {
+        max-width: 100%;
+    }
+}
