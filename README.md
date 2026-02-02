@@ -41,10 +41,16 @@ Each material can be ordered in custom sizes: 12", 14", 16", 18", 20", 24" for b
 
 1. Edit a **Variable Product**
 2. Go to the **Virtual Attributes** tab in Product Data
-3. Add attributes with a name (slug) and label:
-   - Name: `width` | Label: `Width (inches)`
-   - Name: `height` | Label: `Height (inches)`
+3. Add attributes with a name (slug), label, and type:
+   - Name: `width` | Label: `Width (inches)` | Type: `Number`
+   - Name: `height` | Label: `Height (inches)` | Type: `Number`
+   - Name: `finish` | Label: `Finish` | Type: `Enum`
 4. Save the product
+
+#### Attribute Types
+
+- **Number**: Numeric values that can be used in price formulas (e.g., 12, 14, 16)
+- **Enum**: Text options for selection only, not used in calculations (e.g., glossy, matte)
 
 ### Step 2: Configure Per Variation
 
@@ -56,7 +62,14 @@ Each material can be ordered in custom sizes: 12", 14", 16", 18", 20", 24" for b
 ```
 Width: 12, 14, 16, 18, 20, 24
 Height: 12, 14, 16, 18, 20, 24
+Finish: glossy:Glossy Finish, matte:Matte Finish, satin:Satin
 ```
+
+For enum attributes, you can use `value:label` format where:
+- `value` is stored and submitted
+- `label` is displayed to customers
+
+If no colon is used, the value is used as both.
 
 **Price Formula**:
 ```
@@ -75,11 +88,13 @@ Available placeholders: `{sku}` (variation SKU) and `{attribute_name}`.
 ### Step 3: Frontend Experience
 
 When customers:
-1. Select a variation (e.g., "Glossy")
-2. Virtual attribute dropdowns appear
-3. They select width and height
-4. Price updates in real-time
-5. Add to cart includes all selections
+1. See a **price range** on the product page (calculated from min/max attribute values)
+2. Select a variation (e.g., "Glossy")
+3. Virtual attribute dropdowns appear
+4. Price range updates to show variation-specific min/max
+5. They select width and height
+6. **Exact calculated price** displays when all attributes are selected
+7. Add to cart includes all selections
 
 ## Formula Syntax
 
@@ -105,9 +120,9 @@ base + (width * height * 0.02)      # Area-based pricing
 ### Variables
 
 - `base` - The variation's regular price
-- Any virtual attribute name - Replaced with the selected numeric value
+- Any **number-type** virtual attribute name - Replaced with the selected numeric value
 
-Non-numeric attribute values are treated as `0` in formulas.
+**Note:** Enum-type attributes and non-numeric values are treated as `0` in formulas. The admin will show a warning if you use an enum attribute in a formula.
 
 ## Cart & Order Data
 
@@ -128,13 +143,18 @@ Virtual attribute selections are:
 ### Accessing Plugin Data
 
 ```php
-// Get virtual attributes config for a product
-$attributes = get_post_meta($product_id, '_virtual_attributes_config', true);
+// Get virtual attributes config for a product (includes type field)
+$attributes = wc_vva()->config->get_attributes_config($product_id);
+// Returns: [['name' => 'width', 'label' => 'Width', 'type' => 'number'], ...]
 
-// Get variation settings
-$values = get_post_meta($variation_id, '_virtual_attributes_values', true);
-$formula = get_post_meta($variation_id, '_virtual_attributes_price_formula', true);
-$sku_template = get_post_meta($variation_id, '_virtual_attributes_sku_template', true);
+// Get variation settings (with inheritance from product defaults)
+$values = wc_vva()->config->get_values($variation_id);
+$formula = wc_vva()->config->get_formula($variation_id);
+$sku_template = wc_vva()->config->get_sku_template($variation_id);
+
+// Get price range for a product
+$range = wc_vva()->price->get_price_range($product_id);
+// Returns: ['min' => 10.00, 'max' => 50.00] or false
 
 // Access plugin classes
 $price = wc_vva()->price->evaluate_formula($formula, $variables);
@@ -152,7 +172,10 @@ Virtual attribute data is stored on order line items:
 ## FAQ
 
 **Q: Can I use text values (not numbers) in formulas?**
-A: Text values are treated as `0` in formulas. Use them for SKU templates instead.
+A: Use the **Enum** type for text options. Enum values are treated as `0` in formulas (a warning is shown in admin). They work great for SKU templates and displaying options to customers.
+
+**Q: How does the price range work?**
+A: The plugin calculates min/max prices using the smallest and largest values of each number-type attribute. This range displays on shop pages and before all attributes are selected. Once all attributes are chosen, the exact price is shown.
 
 **Q: What happens if I delete a virtual attribute?**
 A: Existing cart items and orders retain their data. New orders won't have that attribute.

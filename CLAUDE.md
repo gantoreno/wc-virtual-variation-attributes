@@ -12,14 +12,15 @@ This plugin extends WooCommerce variable products with "virtual attributes" - ad
 wc-virtual-variation-attributes/
 ├── wc-virtual-variation-attributes.php   # Main plugin file, singleton pattern
 ├── includes/
+│   ├── class-wc-vva-config.php           # Configuration resolver (inheritance logic)
 │   ├── class-wc-vva-admin.php            # Admin UI (product data tab, variation fields)
 │   ├── class-wc-vva-frontend.php         # Product page rendering and JS data
 │   ├── class-wc-vva-cart.php             # Cart item data, validation, unique keys
-│   ├── class-wc-vva-price.php            # Formula-based price calculation
+│   ├── class-wc-vva-price.php            # Formula-based price calculation & price range
 │   ├── class-wc-vva-sku.php              # Dynamic SKU generation from templates
 │   └── class-wc-vva-order.php            # Order line item meta storage
 ├── assets/
-│   ├── js/admin.js                       # Admin attribute row management
+│   ├── js/admin.js                       # Admin attribute row management, validation
 │   ├── js/frontend.js                    # Dropdown population, price preview
 │   ├── css/admin.css                     # Admin styles
 │   └── css/frontend.css                  # Frontend styles
@@ -31,10 +32,21 @@ wc-virtual-variation-attributes/
 Stored in `_virtual_attributes_config` post meta as an array:
 ```php
 [
-    ['name' => 'width', 'label' => 'Width (inches)'],
-    ['name' => 'height', 'label' => 'Height (inches)']
+    ['name' => 'width', 'label' => 'Width (inches)', 'type' => 'number'],
+    ['name' => 'height', 'label' => 'Height (inches)', 'type' => 'number'],
+    ['name' => 'finish', 'label' => 'Finish', 'type' => 'enum']
 ]
 ```
+
+### Attribute Types
+- **number** - Numeric values used in price formulas (e.g., 12, 14, 16)
+- **enum** - Text options not used in calculations (e.g., glossy, matte)
+
+Enum attributes support `value:label` format for different display vs stored values:
+```
+glossy:Glossy Finish, matte:Matte Finish, satin:Satin Finish
+```
+The label is shown in dropdowns, but the value is stored and submitted.
 
 ### Variation Settings (Per Variation)
 Each variation stores:
@@ -69,6 +81,8 @@ $cart_item['wc_vva'] = [
 - `woocommerce_add_to_cart_validation` - Validate selections
 - `woocommerce_get_item_data` - Display in cart/checkout
 - `woocommerce_cart_item_key` - Unique cart items per attribute combo
+- `woocommerce_get_price_html` - Display price range for variable products
+- `woocommerce_variable_price_html` - Display price range for variable products
 
 ### Actions
 - `woocommerce_product_data_panels` - Render tab content
@@ -77,6 +91,17 @@ $cart_item['wc_vva'] = [
 - `woocommerce_save_product_variation` - Save variation settings
 - `woocommerce_before_calculate_totals` - Apply calculated prices
 - `woocommerce_checkout_create_order_line_item` - Save to order
+
+## Price Range Display
+
+The plugin displays calculated price ranges on shop/archive pages and single product pages:
+- **Before variation selected**: Shows global min/max across all variations
+- **After variation selected, before all virtual attributes selected**: Shows variation-specific range
+- **After all virtual attributes selected**: Shows exact calculated price
+
+Price ranges are cached in `_vva_price_range_cache` post meta and invalidated when product/variation is saved.
+
+The price is wrapped in `<span class="wc-vva-computed-price">` for reliable JavaScript targeting.
 
 ## Formula Parser
 
@@ -100,10 +125,16 @@ The `WC_VVA_Price::evaluate_formula()` method implements a secure recursive desc
 7. Complete checkout, verify order shows attributes and computed SKU
 
 ### Edge Cases
-- Non-numeric virtual attribute values (should use 0 in formulas)
+- Non-numeric virtual attribute values (treated as 0 in formulas)
+- Enum attributes used in formulas (treated as 0, admin shows warning)
 - Empty formula (uses base price)
 - Division by zero (handled, returns false)
 - Missing attribute values for a variation (fields hidden)
+
+### Admin Validation
+- **Number type with non-numeric values**: Warning shown but save allowed
+- **Enum attribute in formula**: Warning shown that it will be treated as 0
+- All validation is non-blocking (warns but doesn't prevent save)
 
 ## Development Notes
 
@@ -124,7 +155,7 @@ Plugin declares High-Performance Order Storage compatibility via `FeaturesUtil::
 ## Potential Improvements
 
 - [ ] Add REST API endpoints for headless/block themes
-- [ ] Support for attribute value labels different from values (e.g., value: 12, label: "12 inches")
+- [x] Support for attribute value labels different from values (enum type with `value:label` format)
 - [ ] Conditional logic (show attribute B only if attribute A has certain value)
 - [ ] Min/max validation for numeric inputs
 - [ ] Import/export of virtual attribute configurations
