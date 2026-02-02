@@ -57,7 +57,8 @@ class WC_VVA_SKU {
             return false;
         }
 
-        $sku_template = get_post_meta( $variation_id, '_virtual_attributes_sku_template', true );
+        // Use config resolver for inheritance.
+        $sku_template = wc_vva()->config->get_sku_template( $variation_id );
 
         if ( empty( $sku_template ) ) {
             return false;
@@ -101,7 +102,8 @@ class WC_VVA_SKU {
      * @return string|false Computed SKU or false if no template.
      */
     public function generate_sku_from_data( $variation_id, $vva_data ) {
-        $sku_template = get_post_meta( $variation_id, '_virtual_attributes_sku_template', true );
+        // Use config resolver for inheritance.
+        $sku_template = wc_vva()->config->get_sku_template( $variation_id );
 
         if ( empty( $sku_template ) ) {
             return false;

@@ -102,8 +102,8 @@ class WC_VVA_Cart {
             return $passed;
         }
 
-        // Check if variation has virtual attribute values configured.
-        $variation_values = get_post_meta( $variation_id, '_virtual_attributes_values', true );
+        // Check if variation has virtual attribute values configured (using config resolver for inheritance).
+        $variation_values = wc_vva()->config->get_raw_values( $variation_id );
 
         if ( empty( $variation_values ) ) {
             return $passed;
@@ -114,7 +114,7 @@ class WC_VVA_Cart {
         foreach ( $virtual_attributes as $attr ) {
             $attr_name = $attr['name'];
 
-            // Check if this attribute has values configured for this variation.
+            // Check if this attribute has values configured for this variation (inherited or overridden).
             if ( empty( $variation_values[ $attr_name ] ) ) {
                 continue;
             }

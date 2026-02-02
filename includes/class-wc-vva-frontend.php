@@ -92,29 +92,21 @@ class WC_VVA_Frontend {
     private function get_variation_data( $product ) {
         $data       = array();
         $variations = $product->get_available_variations();
+        $config     = wc_vva()->config;
 
         foreach ( $variations as $variation ) {
             $variation_id = $variation['variation_id'];
 
-            $values       = get_post_meta( $variation_id, '_virtual_attributes_values', true );
-            $formula      = get_post_meta( $variation_id, '_virtual_attributes_price_formula', true );
-            $sku_template = get_post_meta( $variation_id, '_virtual_attributes_sku_template', true );
-            $base_price   = $variation['display_price'];
-            $base_sku     = get_post_meta( $variation_id, '_sku', true );
-
-            // Parse comma-separated values into arrays.
-            $parsed_values = array();
-            if ( is_array( $values ) ) {
-                foreach ( $values as $attr_name => $attr_values ) {
-                    $parsed = array_map( 'trim', explode( ',', $attr_values ) );
-                    $parsed = array_filter( $parsed, 'strlen' );
-                    $parsed_values[ $attr_name ] = array_values( $parsed );
-                }
-            }
+            // Use config resolver for inheritance.
+            $parsed_values = $config->get_values( $variation_id );
+            $formula       = $config->get_formula( $variation_id );
+            $sku_template  = $config->get_sku_template( $variation_id );
+            $base_price    = $variation['display_price'];
+            $base_sku      = get_post_meta( $variation_id, '_sku', true );
 
             $data[ $variation_id ] = array(
                 'values'       => $parsed_values,
-                'formula'      => $formula ? $formula : 'base',
+                'formula'      => $formula,
                 'sku_template' => $sku_template,
                 'base_price'   => (float) $base_price,
                 'base_sku'     => $base_sku,

@@ -79,6 +79,13 @@ final class WC_Virtual_Variation_Attributes {
     public $order;
 
     /**
+     * Config instance.
+     *
+     * @var WC_VVA_Config
+     */
+    public $config;
+
+    /**
      * Get single instance of the class.
      *
      * @return WC_Virtual_Variation_Attributes
@@ -138,6 +145,7 @@ final class WC_Virtual_Variation_Attributes {
      * Include required files.
      */
     private function includes() {
+        require_once WC_VVA_PLUGIN_DIR . 'includes/class-wc-vva-config.php';
         require_once WC_VVA_PLUGIN_DIR . 'includes/class-wc-vva-admin.php';
         require_once WC_VVA_PLUGIN_DIR . 'includes/class-wc-vva-frontend.php';
         require_once WC_VVA_PLUGIN_DIR . 'includes/class-wc-vva-cart.php';
@@ -150,6 +158,7 @@ final class WC_Virtual_Variation_Attributes {
      * Initialize classes.
      */
     private function init_classes() {
+        $this->config   = new WC_VVA_Config();
         $this->admin    = new WC_VVA_Admin();
         $this->frontend = new WC_VVA_Frontend();
         $this->cart     = new WC_VVA_Cart();

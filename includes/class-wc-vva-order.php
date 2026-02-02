@@ -53,8 +53,9 @@ class WC_VVA_Order {
         // Calculate and save the computed price.
         $variation_id = isset( $values['variation_id'] ) ? $values['variation_id'] : 0;
         if ( $variation_id ) {
-            $formula = get_post_meta( $variation_id, '_virtual_attributes_price_formula', true );
-            if ( $formula ) {
+            // Use config resolver for inheritance.
+            $formula = wc_vva()->config->get_formula( $variation_id );
+            if ( $formula && 'base' !== $formula ) {
                 $item->add_meta_data( '_wc_vva_price_formula', $formula, true );
             }
         }

@@ -45,6 +45,14 @@
     font-weight: 600;
 }
 
+.wc-vva-th-hint {
+    display: block;
+    font-weight: normal;
+    font-size: 11px;
+    color: #757575;
+    margin-top: 2px;
+}
+
 .wc-vva-attributes-table tbody tr {
     border-bottom: 1px solid #eee;
 }
@@ -56,6 +64,26 @@
 .wc-vva-attributes-table input[type="text"] {
     width: 100%;
     padding: 6px 8px;
+}
+
+.wc-vva-input-wrapper {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.wc-vva-slug-preview,
+.wc-vva-label-preview {
+    font-size: 11px;
+    color: #757575;
+}
+
+.wc-vva-slug-preview code,
+.wc-vva-label-preview code {
+    background: #e9ecef;
+    padding: 1px 4px;
+    border-radius: 2px;
+    font-size: 10px;
 }
 
 .wc-vva-attributes-table tfoot td {
@@ -78,6 +106,150 @@
     color: #fff;
 }
 
+/* Product-level defaults sections */
+.wc-vva-defaults-section {
+    margin-top: 20px;
+    padding: 15px;
+    background: #f8f9fa;
+    border: 1px solid #e2e4e7;
+    border-radius: 4px;
+}
+
+.wc-vva-defaults-section .wc-vva-section-title {
+    margin-top: 0;
+    margin-bottom: 15px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid #e2e4e7;
+}
+
+.wc-vva-defaults-section .wc-vva-section-title strong {
+    display: block;
+    font-size: 13px;
+    color: #1e1e1e;
+    margin-bottom: 5px;
+}
+
+.wc-vva-defaults-section .wc-vva-section-title .description {
+    margin: 0;
+    font-style: normal;
+    color: #757575;
+    font-size: 12px;
+}
+
+.wc-vva-defaults-section .form-row {
+    margin-bottom: 12px;
+}
+
+.wc-vva-defaults-section .form-row label {
+    display: block;
+    margin-bottom: 5px;
+    font-weight: 600;
+    color: #1e1e1e;
+}
+
+.wc-vva-defaults-section .form-row input[type="text"] {
+    width: 100%;
+    max-width: 400px;
+}
+
+.wc-vva-defaults-section .form-row .description {
+    display: block;
+    margin-top: 5px;
+    color: #666;
+    font-size: 12px;
+}
+
+.wc-vva-defaults-section .form-row .description code {
+    background: #e9ecef;
+    padding: 2px 5px;
+    font-size: 11px;
+    border-radius: 3px;
+}
+
+.wc-vva-no-attributes-message {
+    color: #757575;
+    font-style: italic;
+    margin: 0;
+}
+
+/* Attribute slug in labels */
+.wc-vva-attr-slug {
+    display: inline-block;
+    margin-left: 6px;
+    padding: 1px 6px;
+    background: #e9ecef;
+    color: #6c757d;
+    font-size: 11px;
+    font-weight: normal;
+    border-radius: 3px;
+    vertical-align: middle;
+}
+
+/* Field hint in labels */
+.wc-vva-field-hint {
+    display: inline-block;
+    margin-left: 6px;
+    color: #757575;
+    font-weight: normal;
+    font-size: 12px;
+}
+
+/* Default values rows */
+.wc-vva-default-value-row {
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: flex-start !important;
+    gap: 6px;
+    margin-bottom: 14px;
+}
+
+#woocommerce-product-data .wc-vva-default-value-row > label,
+.woocommerce_options_panel .wc-vva-default-value-row > label,
+.wc-vva-defaults-section .wc-vva-default-value-row > label {
+    display: block !important;
+    position: static !important;
+    float: none !important;
+    width: auto !important;
+    height: auto !important;
+    clip: unset !important;
+    clip-path: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: visible !important;
+    white-space: normal !important;
+    font-weight: 600;
+    color: #1e1e1e;
+    font-size: 13px;
+}
+
+.wc-vva-default-value-row input[type="text"] {
+    width: 100%;
+    max-width: 400px;
+}
+
+.wc-vva-values-preview {
+    display: block;
+    font-size: 12px;
+    color: #555;
+    line-height: 1.8;
+}
+
+.wc-vva-values-preview code {
+    display: inline-block;
+    margin: 2px 3px 2px 0;
+    padding: 2px 6px;
+    background: #e7f5ea;
+    color: #1e7e34;
+    font-size: 11px;
+    border-radius: 3px;
+}
+
+.wc-vva-values-count {
+    color: #757575;
+    font-size: 11px;
+    margin-left: 4px;
+}
+
 /* Variation fields */
 .wc-vva-variation-fields {
     margin-top: 15px;
@@ -87,6 +259,9 @@
 
 .wc-vva-section-header {
     margin-bottom: 10px !important;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
 }
 
 .wc-vva-section-header strong {
@@ -94,30 +269,110 @@
     color: #23282d;
 }
 
-.wc-vva-variation-fields .form-row {
+.wc-vva-inherits-label {
+    margin-left: 10px;
+}
+
+.wc-vva-inherits-badge {
+    display: inline-block;
+    padding: 2px 8px;
+    background: #e7f5ea;
+    color: #1e7e34;
+    font-size: 11px;
+    font-weight: 500;
+    border-radius: 3px;
+}
+
+.wc-vva-override-badge {
+    display: inline-block;
+    padding: 2px 8px;
+    background: #fff3cd;
+    color: #856404;
+    font-size: 11px;
+    font-weight: 500;
+    border-radius: 3px;
+}
+
+/* Toggle overrides link */
+.wc-vva-toggle-row {
+    margin-bottom: 10px !important;
+}
+
+.wc-vva-toggle-overrides {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    color: #2271b1;
+    text-decoration: none;
+    font-size: 12px;
+    font-weight: 500;
+}
+
+.wc-vva-toggle-overrides:hover {
+    color: #135e96;
+    text-decoration: underline;
+}
+
+.wc-vva-toggle-overrides .dashicons {
+    font-size: 16px;
+    width: 16px;
+    height: 16px;
+    line-height: 16px;
+}
+
+/* Override section */
+.wc-vva-override-section {
+    display: none;
+    margin-top: 10px;
+    padding: 15px;
+    background: #fffaf0;
+    border: 1px dashed #f0c674;
+    border-radius: 4px;
+}
+
+.wc-vva-override-section.wc-vva-expanded {
+    display: block;
+}
+
+.wc-vva-override-notice {
+    margin: 0 0 15px 0;
+    padding: 8px 12px;
+    background: #fff;
+    border-left: 3px solid #f0c674;
+    color: #856404;
+    font-size: 12px;
+}
+
+.wc-vva-override-section .form-row {
     margin-bottom: 12px;
 }
 
-.wc-vva-variation-fields .form-row label {
+.wc-vva-override-section .form-row label {
     display: block;
     margin-bottom: 5px;
     font-weight: 600;
 }
 
-.wc-vva-variation-fields .form-row input[type="text"] {
+.wc-vva-override-section .form-row input[type="text"] {
     width: 100%;
     max-width: 400px;
 }
 
-.wc-vva-variation-fields .form-row .description {
+.wc-vva-override-section .form-row .description {
     display: block;
     margin-top: 5px;
     color: #666;
     font-size: 12px;
 }
 
-.wc-vva-variation-fields .form-row .description code {
+.wc-vva-override-section .form-row .description code {
     background: #f0f0f0;
     padding: 2px 5px;
     font-size: 11px;
+}
+
+/* Override field placeholder styling */
+.wc-vva-override-field::placeholder {
+    color: #999;
+    font-style: italic;
 }

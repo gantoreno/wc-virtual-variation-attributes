@@ -44,9 +44,10 @@ class WC_VVA_Price {
                 continue;
             }
 
-            $formula = get_post_meta( $variation_id, '_virtual_attributes_price_formula', true );
+            // Use config resolver for inheritance.
+            $formula = wc_vva()->config->get_formula( $variation_id );
 
-            if ( empty( $formula ) ) {
+            if ( empty( $formula ) || 'base' === $formula ) {
                 continue;
             }
 
