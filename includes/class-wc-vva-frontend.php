@@ -141,7 +141,7 @@ class WC_VVA_Frontend {
 
         ?>
         <div class="wc-vva-virtual-attributes" style="display: none;">
-            <table class="variations wc-vva-variations-table">
+            <table class="wc-vva-variations-table">
                 <tbody>
                     <?php foreach ( $virtual_attributes as $attr ) : ?>
                         <tr class="wc-vva-attribute-row" data-attribute="<?php echo esc_attr( $attr['name'] ); ?>">
