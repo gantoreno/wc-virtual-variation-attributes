@@ -74,6 +74,7 @@ class WC_VVA_Frontend {
             'wc-vva-frontend',
             'wc_vva_params',
             array(
+                'ajax_url'           => admin_url( 'admin-ajax.php' ),
                 'virtual_attributes' => $virtual_attributes,
                 'attribute_types'    => $attribute_types,
                 'variation_data'     => $variation_data,

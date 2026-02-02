@@ -83,6 +83,8 @@ Available variables: `base` (variation price) and any virtual attribute names.
 ```
 Available placeholders: `{sku}` (variation SKU) and `{attribute_name}`.
 
+SKU templates also support **filters** for string manipulation. See [SKU Template Filters](#sku-template-filters) below.
+
 4. Save the variation
 
 ### Step 3: Frontend Experience
@@ -124,6 +126,49 @@ base + (width * height * 0.02)      # Area-based pricing
 
 **Note:** Enum-type attributes and non-numeric values are treated as `0` in formulas. The admin will show a warning if you use an enum attribute in a formula.
 
+## SKU Template Filters
+
+SKU templates support pipe-based filters for powerful string manipulation. Filters are applied using the syntax `{variable|filter:arg1:arg2}`.
+
+### Available Filters
+
+| Filter | Description | Example | Result |
+|--------|-------------|---------|--------|
+| `substr:start:length` | Extract substring | `{sku\|substr:0:4}` | First 4 chars |
+| `left:length` | First N characters | `{sku\|left:4}` | First 4 chars |
+| `right:length` | Last N characters | `{sku\|right:2}` | Last 2 chars |
+| `upper` | Convert to uppercase | `{sku\|upper}` | UPPERCASE |
+| `lower` | Convert to lowercase | `{sku\|lower}` | lowercase |
+| `pad:length:char:dir` | Pad string | `{width\|pad:3:0}` | Zero-pad to 3 chars |
+| `trim` | Remove whitespace | `{value\|trim}` | Trimmed string |
+
+### Filter Examples
+
+```
+{sku}-{width}x{height}                    # Basic: PROD123-12x16
+{sku|left:4}-{width|pad:3:0}              # First 4 + padded: PROD-012
+{sku|upper}-{width}x{height}              # Uppercase: PROD123-12x16
+{sku|substr:0:-2}                         # Remove last 2: PROD1
+{width|pad:3:0}x{height|pad:3:0}          # Both padded: 012x016
+```
+
+### Chaining Filters
+
+Filters can be chained with multiple pipes:
+```
+{sku|left:4|upper}                        # First 4 chars, then uppercase
+{width|pad:3:0|upper}                     # Pad, then uppercase (for hex values)
+```
+
+### Substring Operations
+
+The `substr` filter follows PHP's `substr()` behavior:
+- `{sku|substr:2}` - Everything from position 2 onwards
+- `{sku|substr:0:4}` - First 4 characters
+- `{sku|substr:2:3}` - 3 characters starting at position 2
+- `{sku|substr:0:-2}` - Everything except last 2 characters
+- `{sku|substr:-3}` - Last 3 characters
+
 ## Cart & Order Data
 
 Virtual attribute selections are:
@@ -159,6 +204,11 @@ $range = wc_vva()->price->get_price_range($product_id);
 // Access plugin classes
 $price = wc_vva()->price->evaluate_formula($formula, $variables);
 $sku = wc_vva()->sku->generate_sku_from_data($variation_id, $vva_data);
+
+// Parse SKU template with filters
+$replacements = ['sku' => 'PROD123', 'width' => '12', 'height' => '16'];
+$result = wc_vva()->sku->parse_template('{sku|left:4}-{width}x{height}', $replacements);
+// Returns: 'PROD-12x16'
 ```
 
 ### Order Item Meta

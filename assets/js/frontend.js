@@ -603,7 +603,8 @@
         },
 
         /**
-         * Update the displayed SKU based on template.
+         * Update the displayed SKU via AJAX.
+         * Uses server-side template parsing for filter support.
          */
         updateSku: function() {
             if (!this.currentVariationId) {
@@ -612,50 +613,37 @@
 
             var variationData = wc_vva_params.variation_data[this.currentVariationId];
 
-            if (!variationData) {
+            if (!variationData || !variationData.sku_template) {
                 return;
             }
 
-            var computedSku = this.generateSku(variationData);
-
-            if (computedSku) {
-                this.displaySku(computedSku);
-            }
-        },
-
-        /**
-         * Generate computed SKU from template.
-         *
-         * @param {Object} variationData Variation data object.
-         * @return {string} Generated SKU.
-         */
-        generateSku: function(variationData) {
-            var template = variationData.sku_template;
-            var baseSku = variationData.base_sku || '';
-
-            // If no template, return base SKU.
-            if (!template) {
-                return baseSku;
-            }
-
-            var sku = template;
-
-            // Replace {sku} placeholder with base SKU.
-            sku = sku.replace(/\{sku\}/gi, baseSku);
-
-            // Replace attribute placeholders with selected values.
-            var self = this;
+            // Gather selected virtual attribute values.
+            var vvaData = {};
             this.$container.find('.wc-vva-select').each(function() {
                 var $select = $(this);
                 var attrName = $select.data('attribute-name');
-                var value = $select.val() || '';
-
-                // Replace {attribute_name} placeholder.
-                var regex = new RegExp('\\{' + attrName + '\\}', 'gi');
-                sku = sku.replace(regex, value);
+                var value = $select.val();
+                if (value) {
+                    vvaData[attrName] = value;
+                }
             });
 
-            return sku;
+            var self = this;
+
+            $.ajax({
+                url: wc_vva_params.ajax_url,
+                type: 'POST',
+                data: {
+                    action: 'wc_vva_compute_sku',
+                    variation_id: this.currentVariationId,
+                    vva_data: vvaData
+                },
+                success: function(response) {
+                    if (response.success && response.data.sku) {
+                        self.displaySku(response.data.sku);
+                    }
+                }
+            });
         },
 
         /**

@@ -52,7 +52,7 @@ The label is shown in dropdowns, but the value is stored and submitted.
 Each variation stores:
 - `_virtual_attributes_values` - Comma-separated values for each attribute (e.g., `['width' => '12, 14, 16', 'height' => '12, 14, 16']`)
 - `_virtual_attributes_price_formula` - Math expression using `base` and attribute names (e.g., `base + (width * height * 0.02)`)
-- `_virtual_attributes_sku_template` - Template string (e.g., `{sku}-{width}x{height}`)
+- `_virtual_attributes_sku_template` - Template string with optional filters (e.g., `{sku|left:4}-{width|pad:3:0}x{height}`)
 
 ### Cart Item Data
 Virtual attribute selections are stored in cart as:
@@ -113,6 +113,43 @@ The `WC_VVA_Price::evaluate_formula()` method implements a secure recursive desc
 
 **Security:** Only allows `[\d\+\-\*\/\(\)\.\s]` after variable substitution. No `eval()`.
 
+## SKU Template Parser
+
+The `WC_VVA_SKU::parse_template()` method supports variable replacement with optional pipe-based filters.
+
+### Syntax
+```
+{variable}                    # Simple replacement
+{variable|filter}             # With filter
+{variable|filter:arg1:arg2}   # With filter arguments
+{variable|filter1|filter2}    # Chained filters
+```
+
+### Available Filters
+| Filter | PHP Equivalent | Arguments |
+|--------|---------------|-----------|
+| `substr` | `substr()` | `start`, `length` (supports negative) |
+| `left` | `substr(0, n)` | `length` |
+| `right` | `substr(-n)` | `length` |
+| `upper` | `strtoupper()` | none |
+| `lower` | `strtolower()` | none |
+| `pad` | `str_pad()` | `length`, `char` (default: '0'), `dir` (left/right) |
+| `trim` | `trim()` | none |
+
+### Implementation
+- Uses `preg_replace_callback()` with pattern `/\{([a-z_][a-z0-9_]*)(\|[^}]+)?\}/i`
+- Filters are processed via `apply_filters()` → `apply_single_filter()`
+- Whitelisted filters only - unknown filters return value unchanged
+- No `eval()` - all operations use native PHP string functions
+
+### AJAX Endpoint
+SKU generation uses AJAX for frontend display to ensure PHP filters work:
+- Action: `wc_vva_compute_sku`
+- Receives: `variation_id`, `vva_data` (attribute values)
+- Returns: `{ success: true, data: { sku: 'COMPUTED-SKU' } }`
+
+The frontend JS calls this endpoint when all virtual attributes are selected.
+
 ## Testing Notes
 
 ### Manual Testing Checklist
@@ -130,6 +167,15 @@ The `WC_VVA_Price::evaluate_formula()` method implements a secure recursive desc
 - Empty formula (uses base price)
 - Division by zero (handled, returns false)
 - Missing attribute values for a variation (fields hidden)
+
+### SKU Template Filter Testing
+- Simple template: `{sku}-{width}x{height}` → `PROD123-12x16`
+- Left filter: `{sku|left:4}` → `PROD`
+- Right filter: `{sku|right:3}` → `123`
+- Pad filter: `{width|pad:3:0}` → `012`
+- Negative substr: `{sku|substr:0:-2}` → `PROD1`
+- Chained filters: `{sku|left:4|upper}` → `PROD`
+- Unknown filter: `{sku|unknown}` → value unchanged
 
 ### Admin Validation
 - **Number type with non-numeric values**: Warning shown but save allowed
@@ -156,6 +202,7 @@ Plugin declares High-Performance Order Storage compatibility via `FeaturesUtil::
 
 - [ ] Add REST API endpoints for headless/block themes
 - [x] Support for attribute value labels different from values (enum type with `value:label` format)
+- [x] SKU template filters for string manipulation (substr, pad, upper, lower, etc.)
 - [ ] Conditional logic (show attribute B only if attribute A has certain value)
 - [ ] Min/max validation for numeric inputs
 - [ ] Import/export of virtual attribute configurations
