@@ -31,6 +31,7 @@ class WC_VVA_Admin
         // Global settings page.
         add_action('admin_menu', array($this, 'register_global_settings_page'));
         add_action('admin_post_wc_vva_save_global_settings', array($this, 'save_global_settings'));
+        add_action('wp_ajax_wc_vva_apply_global_settings_to_products', array($this, 'ajax_apply_global_settings_to_products'));
 
         // Variation fields.
         add_action('woocommerce_product_after_variable_attributes', array($this, 'add_variation_fields'), 10, 3);
@@ -67,6 +68,22 @@ class WC_VVA_Admin
             $script_deps,
             WC_VVA_VERSION,
             true
+        );
+
+        wp_localize_script(
+            'wc-vva-admin',
+            'wc_vva_admin_params',
+            array(
+                'is_global_page' => $is_global_settings_page,
+                'ajax_url' => admin_url('admin-ajax.php'),
+                'bulk_nonce' => wp_create_nonce('wc_vva_bulk_apply_global_settings'),
+                'i18n' => array(
+                    'bulk_confirm' => __('Apply these global virtual attribute settings to all existing products?', 'wc-virtual-variation-attributes'),
+                    'bulk_running' => __('Applying settings...', 'wc-virtual-variation-attributes'),
+                    'bulk_complete' => __('Bulk apply complete.', 'wc-virtual-variation-attributes'),
+                    'bulk_failed' => __('Bulk apply failed. Please try again.', 'wc-virtual-variation-attributes'),
+                ),
+            )
         );
 
         wp_enqueue_style(
@@ -178,13 +195,21 @@ class WC_VVA_Admin
                     <button type="submit" class="button button-primary">
                         <?php esc_html_e('Save Global Preferences', 'wc-virtual-variation-attributes'); ?>
                     </button>
-                    <button type="button" class="button button-secondary" disabled>
+                    <button type="button" class="button button-secondary" id="wc-vva-apply-global-settings">
                         <?php esc_html_e('Copy to All Existing Products', 'wc-virtual-variation-attributes'); ?>
                     </button>
                 </p>
                 <p class="description">
-                    <?php esc_html_e('Bulk apply UI is visible now for concept validation. The actual copy operation will be implemented next.', 'wc-virtual-variation-attributes'); ?>
+                    <?php esc_html_e('Copies the current values in this form to every existing WooCommerce product.', 'wc-virtual-variation-attributes'); ?>
                 </p>
+
+                <div id="wc-vva-bulk-progress" class="wc-vva-bulk-progress" style="display:none;">
+                    <p class="wc-vva-bulk-progress-label"></p>
+                    <div class="wc-vva-bulk-progress-bar">
+                        <span class="wc-vva-bulk-progress-fill" style="width:0%;"></span>
+                    </div>
+                </div>
+                <div id="wc-vva-bulk-summary"></div>
             </form>
         </div>
         <?php
@@ -215,6 +240,91 @@ class WC_VVA_Admin
             )
         );
         exit;
+    }
+
+    /**
+     * AJAX handler for applying global settings to all existing products.
+     */
+    public function ajax_apply_global_settings_to_products()
+    {
+        if (!current_user_can('manage_woocommerce')) {
+            wp_send_json_error(
+                array('message' => __('You do not have permission to perform this action.', 'wc-virtual-variation-attributes')),
+                403
+            );
+        }
+
+        check_ajax_referer('wc_vva_bulk_apply_global_settings', 'nonce');
+
+        // phpcs:disable WordPress.Security.NonceVerification.Missing
+        $page = isset($_POST['page']) ? absint($_POST['page']) : 1;
+        $per_page = isset($_POST['per_page']) ? absint($_POST['per_page']) : 50;
+        $form_serialized = isset($_POST['form_serialized']) ? wp_unslash($_POST['form_serialized']) : '';
+        // phpcs:enable
+
+        if ($page < 1) {
+            $page = 1;
+        }
+
+        if ($per_page < 1 || $per_page > 200) {
+            $per_page = 50;
+        }
+
+        $form_data = array();
+        if (!empty($form_serialized) && is_string($form_serialized)) {
+            parse_str($form_serialized, $form_data);
+        }
+
+        $settings = $this->sanitize_settings_from_source($form_data);
+
+        // Persist the same values that are being copied.
+        update_option(self::GLOBAL_SETTINGS_OPTION, $settings, false);
+
+        $query = new WP_Query(
+            array(
+                'post_type' => 'product',
+                'post_status' => array('publish', 'private', 'draft', 'pending', 'future'),
+                'posts_per_page' => $per_page,
+                'paged' => $page,
+                'orderby' => 'ID',
+                'order' => 'ASC',
+                'fields' => 'ids',
+                'no_found_rows' => false,
+            )
+        );
+
+        $product_ids = $query->posts;
+        $total_products = (int) $query->found_posts;
+
+        if (empty($product_ids)) {
+            wp_send_json_success(
+                array(
+                    'processed_in_batch' => 0,
+                    'updated_in_batch' => 0,
+                    'total_products' => $total_products,
+                    'is_done' => true,
+                )
+            );
+        }
+
+        $updated_count = 0;
+        foreach ($product_ids as $product_id) {
+            $this->apply_settings_to_product((int) $product_id, $settings);
+            $updated_count++;
+        }
+
+        $processed_so_far = (($page - 1) * $per_page) + count($product_ids);
+        $is_done = $processed_so_far >= $total_products;
+
+        wp_send_json_success(
+            array(
+                'processed_in_batch' => count($product_ids),
+                'updated_in_batch' => $updated_count,
+                'total_products' => $total_products,
+                'next_page' => $page + 1,
+                'is_done' => $is_done,
+            )
+        );
     }
 
     /**
@@ -439,12 +549,23 @@ class WC_VVA_Admin
     private function sanitize_settings_from_request()
     {
         // phpcs:disable WordPress.Security.NonceVerification.Missing
+        $source = wp_unslash($_POST);
+        // phpcs:enable
+        return $this->sanitize_settings_from_source($source);
+    }
+
+    /**
+     * Build sanitized settings from an arbitrary source array.
+     *
+     * @param array $source Settings source payload.
+     * @return array Sanitized settings payload.
+     */
+    private function sanitize_settings_from_source($source)
+    {
         $attributes = array();
 
-        if (isset($_POST['_virtual_attributes']) && is_array($_POST['_virtual_attributes'])) {
-            $raw_attributes = wp_unslash($_POST['_virtual_attributes']);
-
-            foreach ($raw_attributes as $attr) {
+        if (isset($source['_virtual_attributes']) && is_array($source['_virtual_attributes'])) {
+            foreach ($source['_virtual_attributes'] as $attr) {
                 $name = isset($attr['name']) ? sanitize_key($attr['name']) : '';
                 $label = isset($attr['label']) ? sanitize_text_field($attr['label']) : '';
                 $type = isset($attr['type']) && in_array($attr['type'], array('number', 'enum'), true) ? $attr['type'] : 'number';
@@ -460,22 +581,19 @@ class WC_VVA_Admin
         }
 
         $default_values = array();
-        if (isset($_POST['_virtual_attributes_default_values']) && is_array($_POST['_virtual_attributes_default_values'])) {
-            $raw_values = wp_unslash($_POST['_virtual_attributes_default_values']);
-
-            foreach ($raw_values as $attr_name => $attr_values) {
+        if (isset($source['_virtual_attributes_default_values']) && is_array($source['_virtual_attributes_default_values'])) {
+            foreach ($source['_virtual_attributes_default_values'] as $attr_name => $attr_values) {
                 $default_values[sanitize_key($attr_name)] = sanitize_text_field($attr_values);
             }
         }
 
-        $default_formula = isset($_POST['_virtual_attributes_default_formula'])
-            ? sanitize_text_field(wp_unslash($_POST['_virtual_attributes_default_formula']))
+        $default_formula = isset($source['_virtual_attributes_default_formula'])
+            ? sanitize_text_field($source['_virtual_attributes_default_formula'])
             : '';
 
-        $default_sku_template = isset($_POST['_virtual_attributes_default_sku_template'])
-            ? sanitize_text_field(wp_unslash($_POST['_virtual_attributes_default_sku_template']))
+        $default_sku_template = isset($source['_virtual_attributes_default_sku_template'])
+            ? sanitize_text_field($source['_virtual_attributes_default_sku_template'])
             : '';
-        // phpcs:enable
 
         return array(
             'virtual_attributes' => $attributes,
@@ -483,6 +601,46 @@ class WC_VVA_Admin
             'default_formula' => $default_formula,
             'default_sku_template' => $default_sku_template,
         );
+    }
+
+    /**
+     * Apply a settings payload to a product.
+     *
+     * @param int   $product_id Product ID.
+     * @param array $settings   Sanitized settings.
+     */
+    private function apply_settings_to_product($product_id, $settings)
+    {
+        if (empty($settings['virtual_attributes'])) {
+            delete_post_meta($product_id, '_virtual_attributes_config');
+            delete_post_meta($product_id, '_virtual_attributes_default_values');
+            delete_post_meta($product_id, '_virtual_attributes_default_formula');
+            delete_post_meta($product_id, '_virtual_attributes_default_sku_template');
+            delete_post_meta($product_id, '_vva_price_range_cache');
+            return;
+        }
+
+        update_post_meta($product_id, '_virtual_attributes_config', $settings['virtual_attributes']);
+
+        if (!empty(array_filter($settings['default_values']))) {
+            update_post_meta($product_id, '_virtual_attributes_default_values', $settings['default_values']);
+        } else {
+            delete_post_meta($product_id, '_virtual_attributes_default_values');
+        }
+
+        if (!empty($settings['default_formula'])) {
+            update_post_meta($product_id, '_virtual_attributes_default_formula', $settings['default_formula']);
+        } else {
+            delete_post_meta($product_id, '_virtual_attributes_default_formula');
+        }
+
+        if (!empty($settings['default_sku_template'])) {
+            update_post_meta($product_id, '_virtual_attributes_default_sku_template', $settings['default_sku_template']);
+        } else {
+            delete_post_meta($product_id, '_virtual_attributes_default_sku_template');
+        }
+
+        delete_post_meta($product_id, '_vva_price_range_cache');
     }
 
     /**

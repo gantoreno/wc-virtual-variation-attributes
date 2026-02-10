@@ -319,6 +319,37 @@
     text-decoration: underline;
 }
 
+/* Global settings bulk apply progress */
+.wc-vva-bulk-progress {
+    margin-top: 12px;
+    max-width: 520px;
+}
+
+.wc-vva-bulk-progress-label {
+    margin: 0 0 6px;
+    font-size: 12px;
+    color: #1e1e1e;
+}
+
+.wc-vva-bulk-progress-bar {
+    height: 10px;
+    border-radius: 999px;
+    background: #e5e7eb;
+    overflow: hidden;
+}
+
+.wc-vva-bulk-progress-fill {
+    display: block;
+    height: 100%;
+    width: 0;
+    background: #2271b1;
+    transition: width 0.2s ease;
+}
+
+#wc-vva-bulk-summary {
+    margin-top: 12px;
+}
+
 .wc-vva-toggle-overrides .dashicons {
     font-size: 16px;
     width: 16px;

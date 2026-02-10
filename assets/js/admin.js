@@ -12,6 +12,7 @@
          * Row index counter.
          */
         rowIndex: 0,
+        isBulkRunning: false,
 
         /**
          * Initialize.
@@ -52,6 +53,9 @@
 
             // Revalidate when attribute type changes.
             $(document).on('change', '.wc-vva-attr-type', this.onAttributeTypeChange.bind(this));
+
+            // Bulk apply global settings.
+            $(document).on('click', '#wc-vva-apply-global-settings', this.onBulkApplyClick.bind(this));
         },
 
         /**
@@ -401,6 +405,167 @@
             this.syncDefaultValuesFields();
             // Revalidate formula if exists.
             this.validateFormula();
+        },
+
+        /**
+         * Handle bulk apply click.
+         *
+         * @param {Event} e Click event.
+         */
+        onBulkApplyClick: function(e) {
+            e.preventDefault();
+
+            if (this.isBulkRunning) {
+                return;
+            }
+
+            var params = window.wc_vva_admin_params || {};
+            var i18n = params.i18n || {};
+            var confirmMessage = i18n.bulk_confirm || 'Apply these global virtual attribute settings to all existing products?';
+
+            if (!window.confirm(confirmMessage)) {
+                return;
+            }
+
+            var $form = $('.wc-vva-global-settings-wrap form').first();
+            if (!$form.length) {
+                return;
+            }
+
+            var serializedForm = $form.serialize();
+            var state = {
+                page: 1,
+                perPage: 50,
+                processed: 0,
+                updated: 0,
+                total: 0,
+                formSerialized: serializedForm
+            };
+
+            this.isBulkRunning = true;
+            this.setBulkUiRunning(true);
+            this.renderBulkProgress(0, 0, i18n.bulk_running || 'Applying settings...');
+            this.renderBulkSummary('', false);
+            this.runBulkApplyBatch(state);
+        },
+
+        /**
+         * Run one bulk apply batch and recurse until done.
+         *
+         * @param {Object} state Bulk apply state.
+         */
+        runBulkApplyBatch: function(state) {
+            var self = this;
+            var params = window.wc_vva_admin_params || {};
+            var i18n = params.i18n || {};
+
+            $.ajax({
+                url: params.ajax_url,
+                type: 'POST',
+                dataType: 'json',
+                data: {
+                    action: 'wc_vva_apply_global_settings_to_products',
+                    nonce: params.bulk_nonce,
+                    page: state.page,
+                    per_page: state.perPage,
+                    form_serialized: state.formSerialized
+                }
+            }).done(function(response) {
+                if (!response || !response.success || !response.data) {
+                    self.handleBulkApplyFailure();
+                    return;
+                }
+
+                var data = response.data;
+                state.total = typeof data.total_products === 'number' ? data.total_products : state.total;
+                state.processed += data.processed_in_batch || 0;
+                state.updated += data.updated_in_batch || 0;
+
+                self.renderBulkProgress(
+                    state.processed,
+                    state.total,
+                    (i18n.bulk_running || 'Applying settings...') + ' ' + state.processed + '/' + state.total
+                );
+
+                if (data.is_done) {
+                    self.isBulkRunning = false;
+                    self.setBulkUiRunning(false);
+                    self.renderBulkSummary(
+                        (i18n.bulk_complete || 'Bulk apply complete.') + ' ' + state.updated + ' product(s) updated out of ' + state.total + '.',
+                        true
+                    );
+                    return;
+                }
+
+                state.page = data.next_page || (state.page + 1);
+                self.runBulkApplyBatch(state);
+            }).fail(function() {
+                self.handleBulkApplyFailure();
+            });
+        },
+
+        /**
+         * Handle bulk apply failure state.
+         */
+        handleBulkApplyFailure: function() {
+            var params = window.wc_vva_admin_params || {};
+            var i18n = params.i18n || {};
+
+            this.isBulkRunning = false;
+            this.setBulkUiRunning(false);
+            this.renderBulkSummary(i18n.bulk_failed || 'Bulk apply failed. Please try again.', false);
+        },
+
+        /**
+         * Enable or disable bulk apply controls while running.
+         *
+         * @param {boolean} isRunning Whether a bulk apply is running.
+         */
+        setBulkUiRunning: function(isRunning) {
+            var $applyButton = $('#wc-vva-apply-global-settings');
+            var $saveButton = $('.wc-vva-global-settings-wrap .button-primary');
+
+            $applyButton.prop('disabled', isRunning);
+            $saveButton.prop('disabled', isRunning);
+        },
+
+        /**
+         * Render bulk progress bar and status text.
+         *
+         * @param {number} processed Processed products.
+         * @param {number} total Total products.
+         * @param {string} label Status text.
+         */
+        renderBulkProgress: function(processed, total, label) {
+            var $progress = $('#wc-vva-bulk-progress');
+            var $label = $progress.find('.wc-vva-bulk-progress-label');
+            var $fill = $progress.find('.wc-vva-bulk-progress-fill');
+            var percent = total > 0 ? Math.min(100, Math.round((processed / total) * 100)) : 0;
+
+            $label.text(label || '');
+            $fill.css('width', percent + '%');
+            $progress.show();
+        },
+
+        /**
+         * Render bulk summary notice.
+         *
+         * @param {string} text Summary text.
+         * @param {boolean} success Whether summary is a success.
+         */
+        renderBulkSummary: function(text, success) {
+            var $summary = $('#wc-vva-bulk-summary');
+
+            if (!text) {
+                $summary.empty();
+                return;
+            }
+
+            $summary.html(
+                '<div class="notice ' + (success ? 'notice-success' : 'notice-error') + ' is-dismissible"><p>' +
+                this.escapeHtml(text) +
+                '</p></div>'
+            );
         },
 
         /**
