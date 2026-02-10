@@ -13,7 +13,7 @@ wc-virtual-variation-attributes/
 ├── wc-virtual-variation-attributes.php   # Main plugin file, singleton pattern
 ├── includes/
 │   ├── class-wc-vva-config.php           # Configuration resolver (inheritance logic)
-│   ├── class-wc-vva-admin.php            # Admin UI (product data tab, variation fields)
+│   ├── class-wc-vva-admin.php            # Admin UI (product tab, global settings page, bulk apply)
 │   ├── class-wc-vva-frontend.php         # Product page rendering and JS data
 │   ├── class-wc-vva-cart.php             # Cart item data, validation, unique keys
 │   ├── class-wc-vva-price.php            # Formula-based price calculation & price range
@@ -54,6 +54,17 @@ Each variation stores:
 - `_virtual_attributes_price_formula` - Math expression using `base` and attribute names (e.g., `base + (width * height * 0.02)`)
 - `_virtual_attributes_sku_template` - Template string with optional filters (e.g., `{sku|left:4}-{width|pad:3:0}x{height}`)
 
+### Global Settings (Site-Wide)
+Global preferences are stored in the `wc_vva_global_settings` option with:
+- `virtual_attributes`
+- `default_values`
+- `default_formula`
+- `default_sku_template`
+
+Admin location: **WooCommerce > Global Virtual Attributes**.
+
+Bulk apply action copies the current global form values to all existing WooCommerce products in AJAX batches.
+
 ### Cart Item Data
 Virtual attribute selections are stored in cart as:
 ```php
@@ -73,6 +84,11 @@ $cart_item['wc_vva'] = [
 6. **Price calculation** → `woocommerce_before_calculate_totals` hook applies formula
 7. **Order created** → Virtual attributes and computed SKU saved as order item meta
 
+Global flow:
+1. **Admin saves global settings** → Preferences saved to `wc_vva_global_settings`
+2. **Admin clicks copy to all products** → AJAX batches update product metas for all products
+3. **Progress UI updates** → Shows processed/total and summary
+
 ## WooCommerce Hooks Used
 
 ### Filters
@@ -91,6 +107,9 @@ $cart_item['wc_vva'] = [
 - `woocommerce_save_product_variation` - Save variation settings
 - `woocommerce_before_calculate_totals` - Apply calculated prices
 - `woocommerce_checkout_create_order_line_item` - Save to order
+- `admin_menu` - Register global settings page
+- `admin_post_wc_vva_save_global_settings` - Save global settings form
+- `wp_ajax_wc_vva_apply_global_settings_to_products` - Bulk apply global settings to all products
 
 ## Price Range Display
 
@@ -181,6 +200,7 @@ The frontend JS calls this endpoint when all virtual attributes are selected.
 - **Number type with non-numeric values**: Warning shown but save allowed
 - **Enum attribute in formula**: Warning shown that it will be treated as 0
 - All validation is non-blocking (warns but doesn't prevent save)
+- **Bulk apply**: Uses confirm dialog + progress bar + completion summary on global settings page
 
 ## Development Notes
 

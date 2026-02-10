@@ -37,6 +37,22 @@ Each material can be ordered in custom sizes: 12", 14", 16", 18", 20", 24" for b
 
 ## Usage
 
+### Global Settings (Site-Wide)
+
+You can now define virtual attribute defaults globally from the WordPress sidebar:
+
+1. Go to **WooCommerce > Global Virtual Attributes**
+2. Configure:
+   - Attributes list (name, label, type)
+   - Default values per attribute
+   - Default price formula
+   - Default SKU template
+3. Click **Save Global Preferences** to store site-wide defaults
+4. Click **Copy to All Existing Products** to apply the current form values across all products
+5. Confirm the action, then watch live progress and final summary
+
+This bulk apply action updates product-level virtual attribute defaults for all existing products.
+
 ### Step 1: Define Virtual Attributes
 
 1. Edit a **Variable Product**
@@ -243,3 +259,12 @@ GPL v2 or later
 ## Contributing
 
 Issues and pull requests welcome on GitHub.
+
+## Changelog
+
+### 1.1.0
+
+- Added **WooCommerce > Global Virtual Attributes** admin page.
+- Added global preference storage for virtual attributes, default values, formulas, and SKU templates.
+- Added bulk copy flow to apply global settings to all existing products.
+- Added confirm dialog, live progress bar, and completion summary for bulk apply.

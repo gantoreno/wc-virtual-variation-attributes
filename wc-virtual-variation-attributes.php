@@ -3,7 +3,7 @@
  * Plugin Name: Virtual Variation Attributes
  * Plugin URI: https://example.com/wc-virtual-variation-attributes
  * Description: Extends WooCommerce product variations with virtual attributes for formula-based pricing and dynamic SKU generation.
- * Version: 1.0.0
+ * Version: 1.1.0
  * Author: Your Name
  * Author URI: https://example.com
  * Text Domain: wc-virtual-variation-attributes
@@ -19,7 +19,7 @@
 defined( 'ABSPATH' ) || exit;
 
 // Define plugin constants.
-define( 'WC_VVA_VERSION', '1.0.0' );
+define( 'WC_VVA_VERSION', '1.1.0' );
 define( 'WC_VVA_PLUGIN_FILE', __FILE__ );
 define( 'WC_VVA_PLUGIN_DIR', plugin_dir_path( __FILE__ ) );
 define( 'WC_VVA_PLUGIN_URL', plugin_dir_url( __FILE__ ) );
