@@ -3,7 +3,7 @@
  * Plugin Name: Virtual Variation Attributes
  * Plugin URI: https://example.com/wc-virtual-variation-attributes
  * Description: Extends WooCommerce product variations with virtual attributes for formula-based pricing and dynamic SKU generation.
- * Version: 1.1.0
+ * Version: 1.2.0
  * Author: Your Name
  * Author URI: https://example.com
  * Text Domain: wc-virtual-variation-attributes
@@ -19,7 +19,7 @@
 defined( 'ABSPATH' ) || exit;
 
 // Define plugin constants.
-define( 'WC_VVA_VERSION', '1.1.0' );
+define( 'WC_VVA_VERSION', '1.2.0' );
 define( 'WC_VVA_PLUGIN_FILE', __FILE__ );
 define( 'WC_VVA_PLUGIN_DIR', plugin_dir_path( __FILE__ ) );
 define( 'WC_VVA_PLUGIN_URL', plugin_dir_url( __FILE__ ) );
@@ -77,6 +77,13 @@ final class WC_Virtual_Variation_Attributes {
      * @var WC_VVA_Order
      */
     public $order;
+
+    /**
+     * Import instance.
+     *
+     * @var WC_VVA_Import
+     */
+    public $import;
 
     /**
      * Config instance.
@@ -152,6 +159,7 @@ final class WC_Virtual_Variation_Attributes {
         require_once WC_VVA_PLUGIN_DIR . 'includes/class-wc-vva-price.php';
         require_once WC_VVA_PLUGIN_DIR . 'includes/class-wc-vva-sku.php';
         require_once WC_VVA_PLUGIN_DIR . 'includes/class-wc-vva-order.php';
+        require_once WC_VVA_PLUGIN_DIR . 'includes/class-wc-vva-import.php';
     }
 
     /**
@@ -165,6 +173,7 @@ final class WC_Virtual_Variation_Attributes {
         $this->price    = new WC_VVA_Price();
         $this->sku      = new WC_VVA_SKU();
         $this->order    = new WC_VVA_Order();
+        $this->import   = new WC_VVA_Import();
     }
 
     /**

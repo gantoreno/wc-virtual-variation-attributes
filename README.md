@@ -114,6 +114,41 @@ When customers:
 6. **Exact calculated price** displays when all attributes are selected
 7. Add to cart includes all selections
 
+### CSV Import (Parent + Variation JSON)
+
+The plugin supports WooCommerce CSV import with dedicated machine headers:
+
+- `vva_attributes_json`
+- `vva_default_values_json`
+- `vva_default_formula`
+- `vva_default_sku_template`
+- `vva_values_json`
+- `vva_price_formula`
+- `vva_sku_template`
+
+Parent product row (defines attributes):
+
+```json
+vva_attributes_json: [{"name":"width","label":"Width","type":"number"},{"name":"height","label":"Height","type":"number"}]
+vva_default_values_json: {"width":"12,14,16","height":"18,24,30"}
+vva_default_formula: base + (width * height * 0.02)
+vva_default_sku_template: {sku}-{width}x{height}
+```
+
+Variation row (sets variation overrides):
+
+```json
+vva_values_json: {"width":"12,14,16","height":"18,24,30"}
+vva_price_formula: base + (width * height * 0.03)
+vva_sku_template: {sku}-{width}x{height}
+```
+
+Notes:
+- Parent must define attributes (`vva_attributes_json`) before variation overrides are meaningful.
+- JSON arrays for values are also accepted and converted to comma-separated strings.
+- Import updates VVA meta and invalidates VVA price range cache automatically.
+- Invalid/empty JSON is ignored (existing values are left unchanged for that field).
+
 ## Formula Syntax
 
 Formulas support standard mathematical operations:
@@ -252,6 +287,9 @@ A: Virtual attributes are defined at the product level, but you can leave the va
 **Q: Is there a limit to the number of virtual attributes?**
 A: No hard limit, but consider UX with too many dropdowns.
 
+**Q: Do CSV headers need special casing (camelCase, title case, etc.)?**
+A: No. Use the machine headers exactly as documented (e.g., `vva_attributes_json`). WooCommerce can map other labels manually, but exact machine headers auto-map reliably.
+
 ## License
 
 GPL v2 or later
@@ -261,6 +299,13 @@ GPL v2 or later
 Issues and pull requests welcome on GitHub.
 
 ## Changelog
+
+### 1.2.0
+
+- Added WooCommerce CSV import support for VVA machine headers.
+- Added parent-row JSON import for VVA attributes/defaults/formula/template.
+- Added variation-row JSON import for VVA values/formula/template overrides.
+- Added importer mapping integration and automatic cache invalidation post-import.
 
 ### 1.1.0
 

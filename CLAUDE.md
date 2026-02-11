@@ -18,7 +18,8 @@ wc-virtual-variation-attributes/
 │   ├── class-wc-vva-cart.php             # Cart item data, validation, unique keys
 │   ├── class-wc-vva-price.php            # Formula-based price calculation & price range
 │   ├── class-wc-vva-sku.php              # Dynamic SKU generation from templates
-│   └── class-wc-vva-order.php            # Order line item meta storage
+│   ├── class-wc-vva-order.php            # Order line item meta storage
+│   └── class-wc-vva-import.php           # CSV importer mapping + VVA meta ingestion
 ├── assets/
 │   ├── js/admin.js                       # Admin attribute row management, validation
 │   ├── js/frontend.js                    # Dropdown population, price preview
@@ -110,6 +111,22 @@ Global flow:
 - `admin_menu` - Register global settings page
 - `admin_post_wc_vva_save_global_settings` - Save global settings form
 - `wp_ajax_wc_vva_apply_global_settings_to_products` - Bulk apply global settings to all products
+- `woocommerce_product_import_inserted_product_object` - Invalidate VVA price range cache after CSV import
+
+### Import Hooks
+- `woocommerce_csv_product_import_mapping_options` - Registers VVA CSV columns in importer mapping UI.
+- `woocommerce_csv_product_import_mapping_default_columns` - Auto-maps machine headers.
+- `woocommerce_product_import_pre_insert_product_object` - Applies parsed VVA CSV data to product/variation meta before save.
+
+Supported machine headers:
+- Parent rows: `vva_attributes_json`, `vva_default_values_json`, `vva_default_formula`, `vva_default_sku_template`
+- Variation rows: `vva_values_json`, `vva_price_formula`, `vva_sku_template`
+
+Import behavior notes:
+- JSON parsing is strict (`json_decode`); invalid JSON for a field is ignored.
+- Empty JSON (`""`) for JSON-backed fields is treated as an empty structure.
+- Values JSON accepts arrays or comma-separated strings and is normalized to the plugin's stored comma-separated format.
+- Parent definitions must include attribute names expected by variation overrides.
 
 ## Price Range Display
 
